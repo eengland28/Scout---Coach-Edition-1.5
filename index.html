@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>13U Softball Scout - Simplified Coach Edition</title>
+<style>
+:root{
+  --dark:#111827;--blue:#2563eb;--light:#f9fafb;--card:#fff;--border:#d1d5db;
+  --good:#137333;--warn:#b06000;--bad:#b3261e;--muted:#6b7280
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--light);color:#111827}
+header{background:var(--dark);color:white;padding:14px 16px;position:sticky;top:0;z-index:20}
+h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;color:#d1d5db;font-size:13px}
+main{padding:10px;max-width:1300px;margin:auto}
+.layout{display:grid;grid-template-columns:340px 1fr 360px;gap:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+h3{margin:0 0 10px}
+label{display:block;font-size:12px;font-weight:bold;margin-top:8px;color:#374151}
+input,select,textarea,button{width:100%;min-height:40px;padding:9px;margin-top:4px;border:1px solid #c9c9c9;border-radius:8px;font-size:15px;background:white}
+textarea{min-height:62px}
+button{border:0;cursor:pointer;font-weight:bold}
+.primary{background:var(--blue);color:white}
+.secondary{background:#e5e7eb;color:#111827}
+.danger{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.roster{display:flex;flex-direction:column;gap:6px}
+.roster button{background:#f3f4f6;color:#111827;border:1px solid #d1d5db;text-align:left}
+.roster button.active{background:#dbeafe;border:2px solid #1d4ed8}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.metric{background:#f3f4f6;border:1px solid var(--border);border-radius:10px;padding:9px;font-size:12px}
+.metric strong{display:block;font-size:21px;margin-top:4px}
+.countbox{background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;padding:12px;text-align:center}
+.countbox strong{font-size:38px;display:block}
+.good{color:var(--good);font-weight:bold}
+.warn{color:var(--warn);font-weight:bold}
+.bad{color:var(--bad);font-weight:bold}
+.small{color:var(--muted);font-size:12px}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;max-height:420px}
+table{width:100%;min-width:1080px;border-collapse:collapse;font-size:12px;background:white}
+th,td{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:top}
+th{background:#f3f4f6;position:sticky;top:0}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#eef2ff;margin:2px;font-size:12px}
+@media(max-width:1000px){
+  .layout{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>13U Softball Scout - Simplified Coach Edition</h1>
+  <p>Auto-count, lineup rotation, pitch tracking, ball-in-play location, reports, and CSV export.</p>
+</header>
+
+<main>
+<div class="layout">
+
+<section>
+  <div class="card">
+    <h3>Game Info</h3>
+    <label>Opponent</label>
+    <input id="opponent" placeholder="Opponent team">
+    <div class="row">
+      <div>
+        <label>Date</label>
+        <input id="gameDate" type="date">
+      </div>
+      <div>
+        <label>Pitcher</label>
+        <input id="pitcher" placeholder="Pitcher">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Lineup / Roster</h3>
+    <div class="row3">
+      <div>
+        <label>Spot</label>
+        <input id="lineupSpot" type="number" min="1" placeholder="1">
+      </div>
+      <div>
+        <label>#</label>
+        <input id="batterNumber" placeholder="12">
+      </div>
+      <div>
+        <label>Side</label>
+        <select id="batterSide">
+          <option>R</option>
+          <option>L</option>
+          <option>S</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Name</label>
+    <input id="batterName" placeholder="Smith">
+
+    <label>Type</label>
+    <select id="batterType">
+      <option>Unknown</option>
+      <option>Contact</option>
+      <option>Power</option>
+      <option>Slapper</option>
+      <option>Speed</option>
+    </select>
+
+    <button class="primary" id="addBatterBtn">Add Batter</button>
+    <button class="secondary" id="nextBatterBtn">Next Batter ▶</button>
+
+    <p class="small">Next Batter automatically wraps from the last hitter back to the top of the order.</p>
+    <div class="roster" id="rosterList"></div>
+  </div>
+
+  <div class="card">
+    <h3>Active Batter</h3>
+    <div id="selectedBatterBox">No batter selected.</div>
+  </div>
+</section>
+
+<section>
+  <div class="card">
+    <h3>Pitch Entry</h3>
+
+    <div class="countbox">
+      <span>Current Count</span>
+      <strong id="currentCountDisplay">0-0</strong>
+      <div class="row">
+        <button class="secondary" id="resetCountBtn">Reset Count</button>
+        <button class="secondary" id="manualCountBtn">Manual Count</button>
+      </div>
+    </div>
+
+    <div id="manualCountBox" style="display:none">
+      <label>Manual Count Override</label>
+      <select id="manualCount"></select>
+    </div>
+
+    <div class="row3">
+      <div>
+        <label>Pitch Type</label>
+        <select id="pitchType"></select>
+      </div>
+      <div>
+        <label>Result</label>
+        <select id="result"></select>
+      </div>
+      <div>
+        <label>Pitch Location</label>
+        <select id="location"></select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Ball In Play Location</label>
+        <select id="bipLocation"></select>
+      </div>
+      <div>
+        <label>Pitch Evaluation</label>
+        <select id="rating"></select>
+      </div>
+    </div>
+
+    <label>Notes</label>
+    <textarea id="notes" placeholder="Example: chases low; avoid middle; weak contact on outside pitch."></textarea>
+
+    <div class="row3">
+      <button class="primary" id="addPitchBtn">Add Pitch</button>
+      <button class="success" id="finishABBtn">Finish AB + Next</button>
+      <button class="secondary" id="undoBtn">Undo</button>
+    </div>
+
+    <p class="small">
+      Count rule: 4th ball = Walk and next batter. 3rd strike = Strikeout and next batter.
+      Foul only adds a strike if the count has fewer than 2 strikes.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>Pitch Log</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Batter</th>
+            <th>Pre-count</th>
+            <th>Post-count</th>
+            <th>Pitch</th>
+            <th>Location</th>
+            <th>Result</th>
+            <th>BIP Location</th>
+            <th>Eval</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="pitchTableBody"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button class="primary" id="exportBtn">Export CSV</button>
+      <button class="danger" id="clearBtn">Clear Game</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="card">
+    <h3>Live Dashboard</h3>
+    <div class="metrics">
+      <div class="metric">Pitches<strong id="totalPitches">0</strong></div>
+      <div class="metric">Effective<strong id="effectiveCount">0</strong></div>
+      <div class="metric">Neutral<strong id="neutralCount">0</strong></div>
+      <div class="metric">Don't Throw Again<strong id="dontThrowAgainCount">0</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Automatic Batter Report</h3>
+    <div id="report">Select a batter and enter pitches.</div>
+  </div>
+
+  <div class="card">
+    <h3>Recommended Attack Plan</h3>
+    <div id="attackPlan">Awaiting data...</div>
+  </div>
+
+  <div class="card">
+    <h3>Ball In Play Tendencies</h3>
+    <div id="bipReport">No ball-in-play locations recorded yet.</div>
+  </div>
+
+  <div class="card">
+    <h3>Team Summary</h3>
+    <div id="teamSummary">No scouting data yet.</div>
+  </div>
+</section>
+
+</div>
+</main>
+
+<script>
+const STORAGE_KEY = "softballSimplifiedCoachEditionV1";
+
+let roster = [];
+let pitches = [];
+let selectedBatterId = null;
+let balls = 0;
+let strikes = 0;
+
+const counts = ["0-0","0-1","0-2","1-0","1-1","1-2","2-0","2-1","2-2","3-0","3-1","3-2"];
+const pitchTypes = ["Fastball","Changeup","Drop Ball","Rise Ball","Curveball","Drop Curve","Screwball","Off-Speed","Other"];
+const results = ["Ball","Called Strike","Swinging Strike","Foul","Weak Contact","Hard Contact","Ground Out","Fly Out","Single","Double","Triple","Home Run","Strikeout","Walk"];
+const locations = ["Inside High","Middle High","Outside High","Inside Mid","Middle","Outside Mid","Inside Low","Middle Low","Outside Low"];
+const bipLocations = ["No Contact","Pitcher","1B","2B","SS","3B","LF","LCF","CF","RCF","RF","Foul 1B Side","Foul 3B Side"];
+const ratings = ["Effective","Neutral","Don't Throw Again"];
+
+function val(id){ return document.getElementById(id).value; }
+
+function fillSelect(id, arr){
+  const select = document.getElementById(id);
+  select.innerHTML = "";
+  arr.forEach(item => {
+    const option = document.createElement("option");
+    option.value = item;
+    option.textContent = item;
+    select.appendChild(option);
+  });
+}
+
+function countString(){
+  return `${balls}-${strikes}`;
+}
+
+function updateCountDisplay(){
+  document.getElementById("currentCountDisplay").textContent = countString();
+  document.getElementById("manualCount").value = countString();
+}
+
+function setCountFromString(count){
+  const parts = count.split("-");
+  balls = Number(parts[0]) || 0;
+  strikes = Number(parts[1]) || 0;
+  updateCountDisplay();
+}
+
+function resetCount(){
+  balls = 0;
+  strikes = 0;
+  updateCountDisplay();
+  saveData();
+}
+
+function calculateNextState(result){
+  let finalResult = result;
+  let nextBalls = balls;
+  let nextStrikes = strikes;
+  let atBatComplete = false;
+  let postCount = "";
+
+  if(result === "Ball"){
+    if(balls === 3){
+      finalResult = "Walk";
+      atBatComplete = true;
+      postCount = "Walk";
+    } else {
+      nextBalls = balls + 1;
+      postCount = `${nextBalls}-${nextStrikes}`;
+    }
+  } else if(result === "Called Strike" || result === "Swinging Strike"){
+    if(strikes === 2){
+      finalResult = "Strikeout";
+      atBatComplete = true;
+      postCount = "Strikeout";
+    } else {
+      nextStrikes = strikes + 1;
+      postCount = `${nextBalls}-${nextStrikes}`;
+    }
+  } else if(result === "Foul"){
+    if(strikes < 2){
+      nextStrikes = strikes + 1;
+    }
+    postCount = `${nextBalls}-${nextStrikes}`;
+  } else if(["Strikeout","Walk","Ground Out","Fly Out","Single","Double","Triple","Home Run","Weak Contact","Hard Contact"].includes(result)){
+    atBatComplete = true;
+    postCount = result;
+  } else {
+    postCount = `${nextBalls}-${nextStrikes}`;
+  }
+
+  return {
+    finalResult,
+    balls: nextBalls,
+    strikes: nextStrikes,
+    atBatComplete,
+    postCount
+  };
+}
+
+function addBatter(){
+  const spot = Number(val("lineupSpot")) || roster.length + 1;
+  const number = val("batterNumber").trim();
+  const name = val("batterName").trim();
+
+  if(!number && !name){
+    alert("Add a batter number or name.");
+    return;
+  }
+
+  const batter = {
+    id: Date.now().toString(),
+    spot,
+    number,
+    name,
+    side: val("batterSide"),
+    type: val("batterType")
+  };
+
+  roster.push(batter);
+  roster.sort((a,b) => a.spot - b.spot);
+  selectedBatterId = batter.id;
+
+  document.getElementById("lineupSpot").value = "";
+  document.getElementById("batterNumber").value = "";
+  document.getElementById("batterName").value = "";
+
+  resetCount();
+  saveData();
+  render();
+}
+
+function batterLabel(batter){
+  if(!batter) return "No batter";
+  return `${batter.spot}. ${batter.number ? "#" + batter.number + " " : ""}${batter.name || "Batter"} (${batter.side})`;
+}
+
+function currentBatter(){
+  return roster.find(b => b.id === selectedBatterId) || null;
+}
+
+function selectBatter(id){
+  selectedBatterId = id;
+  resetCount();
+  saveData();
+  render();
+}
+
+function nextBatter(){
+  if(!roster.length) return;
+
+  let currentIndex = roster.findIndex(b => b.id === selectedBatterId);
+  if(currentIndex === -1) currentIndex = 0;
+
+  const nextIndex = (currentIndex + 1) % roster.length;
+  selectedBatterId = roster[nextIndex].id;
+
+  resetCount();
+  saveData();
+  render();
+}
+
+function renderRoster(){
+  const list = document.getElementById("rosterList");
+  list.innerHTML = "";
+
+  roster.forEach(batter => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = `<b>${escapeHTML(batterLabel(batter))}</b><br><span class="small">${escapeHTML(batter.type)}</span>`;
+    if(batter.id === selectedBatterId){
+      button.classList.add("active");
+    }
+    button.onclick = () => selectBatter(batter.id);
+    list.appendChild(button);
+  });
+
+  const batter = currentBatter();
+  document.getElementById("selectedBatterBox").innerHTML = batter
+    ? `<b>${escapeHTML(batterLabel(batter))}</b><br><span class="small">${escapeHTML(batter.type)}</span>`
+    : "No batter selected.";
+}
+
+function scorePitch(result, rating){
+  let score = 0;
+
+  if(["Swinging Strike","Strikeout"].includes(result)) score += 2;
+  if(["Called Strike","Weak Contact","Foul","Ground Out","Fly Out"].includes(result)) score += 1;
+  if(["Hard Contact","Single"].includes(result)) score -= 1;
+  if(["Double","Triple","Home Run"].includes(result)) score -= 2;
+  if(["Ball","Walk"].includes(result)) score -= 1;
+
+  if(rating === "Effective") score += 1;
+  if(rating === "Don't Throw Again") score -= 1;
+
+  return score;
+}
+
+function addPitch(){
+  const batter = currentBatter();
+
+  if(!batter){
+    alert("Add or select a batter first.");
+    return;
+  }
+
+  const preCount = countString();
+  const state = calculateNextState(val("result"));
+
+  const pitch = {
+    id: Date.now().toString(),
+    opponent: val("opponent"),
+    date: val("gameDate"),
+    pitcher: val("pitcher"),
+    batterId: batter.id,
+    batter: batterLabel(batter),
+    batterType: batter.type,
+    preCount,
+    postCount: state.postCount,
+    pitchType: val("pitchType"),
+    location: val("location"),
+    result: state.finalResult,
+    bipLocation: val("bipLocation"),
+    rating: val("rating"),
+    notes: val("notes")
+  };
+
+  pitch.score = scorePitch(pitch.result, pitch.rating);
+  pitches.push(pitch);
+
+  document.getElementById("notes").value = "";
+
+  if(state.atBatComplete){
+    nextBatter();
+  } else {
+    balls = state.balls;
+    strikes = state.strikes;
+    saveData();
+    render();
+  }
+}
+
+function finishAB(){
+  nextBatter();
+}
+
+function undoLast(){
+  const last = pitches.pop();
+
+  if(last && last.batterId){
+    selectedBatterId = last.batterId;
+    setCountFromString(last.preCount);
+  }
+
+  saveData();
+  render();
+}
+
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    roster,
+    pitches,
+    selectedBatterId,
+    balls,
+    strikes,
+    game: {
+      opponent: val("opponent"),
+      date: val("gameDate"),
+      pitcher: val("pitcher")
+    }
+  }));
+}
+
+function loadData(){
+  try{
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    roster = data.roster || [];
+    pitches = data.pitches || [];
+    selectedBatterId = data.selectedBatterId || null;
+    balls = data.balls || 0;
+    strikes = data.strikes || 0;
+
+    if(data.game){
+      document.getElementById("opponent").value = data.game.opponent || "";
+      document.getElementById("gameDate").value = data.game.date || "";
+      document.getElementById("pitcher").value = data.game.pitcher || "";
+    }
+  } catch(e){}
+}
+
+function render(){
+  updateCountDisplay();
+  renderRoster();
+  renderTable();
+  analyze();
+  teamSummary();
+}
+
+function renderTable(){
+  const body = document.getElementById("pitchTableBody");
+  body.innerHTML = "";
+
+  pitches.forEach((pitch, index) => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${index + 1}</td>
+      <td>${escapeHTML(pitch.batter)}</td>
+      <td>${pitch.preCount || ""}</td>
+      <td>${pitch.postCount || ""}</td>
+      <td>${pitch.pitchType}</td>
+      <td>${pitch.location}</td>
+      <td>${pitch.result}</td>
+      <td>${pitch.bipLocation || "No Contact"}</td>
+      <td>${pitch.rating}</td>
+      <td>${pitch.score}</td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+function analyze(){
+  document.getElementById("totalPitches").textContent = pitches.length;
+  document.getElementById("effectiveCount").textContent = pitches.filter(p => p.rating === "Effective").length;
+  document.getElementById("neutralCount").textContent = pitches.filter(p => p.rating === "Neutral").length;
+  document.getElementById("dontThrowAgainCount").textContent = pitches.filter(p => p.rating === "Don't Throw Again").length;
+
+  const batter = currentBatter();
+  const data = batter ? pitches.filter(p => p.batterId === batter.id) : [];
+
+  let report = [];
+  let plan = [];
+
+  if(!batter){
+    report.push("Select a batter to see a scouting report.");
+    plan.push("Add the opposing lineup, then track pitches by batter.");
+  } else if(!data.length){
+    report.push("No pitches entered for this batter yet.");
+    plan.push("Start with safe locations and track pitch result/contact quality.");
+  } else {
+    const misses = data.filter(p => ["Swinging Strike","Strikeout"].includes(p.result)).length;
+    const hard = data.filter(p => ["Hard Contact","Double","Triple","Home Run"].includes(p.result)).length;
+    const weak = data.filter(p => ["Weak Contact","Ground Out","Fly Out"].includes(p.result)).length;
+    const walks = data.filter(p => p.result === "Walk").length;
+
+    if(misses >= 2){
+      report.push("<span class='good'>Swing-and-miss tendency identified.</span>");
+      plan.push("Use the best pitch/location trend as a put-away option.");
+    }
+
+    if(weak >= 2){
+      report.push("<span class='good'>Weak contact trend identified.</span>");
+      plan.push("Repeat the pitch/location that is producing weak contact.");
+    }
+
+    if(hard >= 2){
+      report.push("<span class='bad'>Hard contact risk.</span>");
+      plan.push("Avoid repeat locations and do not miss middle.");
+    }
+
+    if(walks >= 1){
+      report.push("This batter has reached via walk.");
+      plan.push("Prioritize first-pitch strikes and avoid falling behind.");
+    }
+
+    const best = getBestTrend(data);
+    if(best){
+      report.push(`Best trend: <span class='good'>${best}</span>`);
+      plan.push(`Feature ${best} when ahead.`);
+    }
+
+    if(!report.length){
+      report.push("Need more data before making a strong recommendation.");
+    }
+
+    if(!plan.length){
+      plan.push("Mix speed and location until a clear weakness appears.");
+    }
+  }
+
+  document.getElementById("report").innerHTML = report.join("<br>");
+  document.getElementById("attackPlan").innerHTML = plan.map((item, index) => `${index + 1}. ${item}`).join("<br>");
+  document.getElementById("bipReport").innerHTML = buildBipReport(data);
+}
+
+function getBestTrend(data){
+  const grouped = {};
+
+  data.forEach(p => {
+    const key = `${p.pitchType} - ${p.location}`;
+    if(!grouped[key]){
+      grouped[key] = { count:0, score:0 };
+    }
+    grouped[key].count += 1;
+    grouped[key].score += p.score;
+  });
+
+  const rows = Object.keys(grouped)
+    .map(key => ({
+      key,
+      count: grouped[key].count,
+      average: grouped[key].score / grouped[key].count
+    }))
+    .filter(row => row.count >= 2)
+    .sort((a,b) => b.average - a.average);
+
+  return rows.length ? rows[0].key : null;
+}
+
+function buildBipReport(data){
+  const hits = data.filter(p => p.bipLocation && p.bipLocation !== "No Contact");
+
+  if(!hits.length){
+    return "No ball-in-play locations recorded for this batter yet.";
+  }
+
+  const grouped = {};
+  hits.forEach(p => {
+    grouped[p.bipLocation] = (grouped[p.bipLocation] || 0) + 1;
+  });
+
+  return Object.keys(grouped)
+    .sort((a,b) => grouped[b] - grouped[a])
+    .map(zone => `<span class="badge">${zone}: ${grouped[zone]}</span>`)
+    .join(" ");
+}
+
+function teamSummary(){
+  if(!pitches.length){
+    document.getElementById("teamSummary").innerHTML = "No scouting data yet.";
+    return;
+  }
+
+  const hard = pitches.filter(p => ["Hard Contact","Double","Triple","Home Run"].includes(p.result)).length;
+  const weak = pitches.filter(p => ["Weak Contact","Ground Out","Fly Out"].includes(p.result)).length;
+  const dta = pitches.filter(p => p.rating === "Don't Throw Again").length;
+  const effective = pitches.filter(p => p.rating === "Effective").length;
+  const walks = pitches.filter(p => p.result === "Walk").length;
+  const strikeouts = pitches.filter(p => p.result === "Strikeout").length;
+
+  document.getElementById("teamSummary").innerHTML = `
+    <div><b>Total pitches tracked:</b> ${pitches.length}</div>
+    <div><b>Strikeouts:</b> ${strikeouts}</div>
+    <div><b>Walks:</b> ${walks}</div>
+    <div><b>Effective pitches:</b> ${effective}</div>
+    <div><b>Weak contact:</b> ${weak}</div>
+    <div><b>Hard contact:</b> ${hard}</div>
+    <div><b>Don't throw again:</b> ${dta}</div>
+  `;
+}
+
+function exportCSV(){
+  const headers = [
+    "Opponent","Date","Pitcher","Batter","Batter Type","Pre Count","Post Count",
+    "Pitch Type","Pitch Location","Result","Ball In Play Location","Evaluation",
+    "Score","Notes"
+  ];
+
+  let csv = headers.join(",") + "\n";
+
+  pitches.forEach(p => {
+    const row = [
+      p.opponent,p.date,p.pitcher,p.batter,p.batterType,p.preCount,p.postCount,
+      p.pitchType,p.location,p.result,p.bipLocation,p.rating,p.score,p.notes
+    ].map(value => `"${String(value ?? "").replaceAll('"','""')}"`);
+
+    csv += row.join(",") + "\n";
+  });
+
+  const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "Softball_Simplified_Coach_Edition_Report.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function clearAll(){
+  if(confirm("Clear roster and pitch data on this device?")){
+    roster = [];
+    pitches = [];
+    selectedBatterId = null;
+    balls = 0;
+    strikes = 0;
+    localStorage.removeItem(STORAGE_KEY);
+    render();
+  }
+}
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  }[char]));
+}
+
+function init(){
+  fillSelect("manualCount", counts);
+  fillSelect("pitchType", pitchTypes);
+  fillSelect("result", results);
+  fillSelect("location", locations);
+  fillSelect("bipLocation", bipLocations);
+  fillSelect("rating", ratings);
+
+  document.getElementById("gameDate").valueAsDate = new Date();
+
+  loadData();
+  render();
+
+  document.getElementById("addBatterBtn").onclick = addBatter;
+  document.getElementById("nextBatterBtn").onclick = nextBatter;
+  document.getElementById("addPitchBtn").onclick = addPitch;
+  document.getElementById("finishABBtn").onclick = finishAB;
+  document.getElementById("undoBtn").onclick = undoLast;
+  document.getElementById("exportBtn").onclick = exportCSV;
+  document.getElementById("clearBtn").onclick = clearAll;
+  document.getElementById("resetCountBtn").onclick = resetCount;
+
+  document.getElementById("manualCountBtn").onclick = () => {
+    const box = document.getElementById("manualCountBox");
+    box.style.display = box.style.display === "none" ? "block" : "none";
+  };
+
+  document.getElementById("manualCount").onchange = event => {
+    setCountFromString(event.target.value);
+    saveData();
+  };
+
+  ["opponent","gameDate","pitcher"].forEach(id => {
+    document.getElementById(id).addEventListener("change", saveData);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
